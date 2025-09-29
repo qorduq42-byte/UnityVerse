@@ -30,10 +30,15 @@ export interface DungeonLayout {
 export class DungeonGenerator {
   private roomCounter = 0;
   private doorCounter = 0;
+  private random: () => number;
 
-  generateDungeon(seed: number = Math.random(), complexity: number = 3): DungeonLayout {
-    // Use seed for deterministic generation
-    Math.random = this.seededRandom(seed);
+  generateDungeon(seed: number = Date.now(), complexity: number = 3): DungeonLayout {
+    // Reset counters for new dungeon
+    this.roomCounter = 0;
+    this.doorCounter = 0;
+    
+    // Set up seeded random function
+    this.random = this.seededRandom(seed);
     
     const rooms: Room[] = [];
     const doors: Door[] = [];
@@ -70,14 +75,6 @@ export class DungeonGenerator {
     };
   }
 
-  private seededRandom(seed: number) {
-    let state = seed;
-    return function() {
-      state = (state * 9301 + 49297) % 233280;
-      return state / 233280;
-    };
-  }
-
   private createRoom(
     position: [number, number, number], 
     size: [number, number], 
@@ -111,8 +108,8 @@ export class DungeonGenerator {
     
     for (let i = 0; i < Math.min(numChambers, positions.length); i++) {
       const size: [number, number] = [
-        8 + Math.random() * 6, 
-        8 + Math.random() * 6
+        8 + this.random() * 6, 
+        8 + this.random() * 6
       ];
       
       chambers.push(this.createRoom(
@@ -132,7 +129,7 @@ export class DungeonGenerator {
     // Connect each room to at least one other room
     for (let i = 1; i < rooms.length; i++) {
       const currentRoom = rooms[i];
-      const targetRoom = rooms[Math.floor(Math.random() * i)];
+      const targetRoom = rooms[Math.floor(this.random() * i)];
       
       // Create corridor between rooms
       const corridor = this.createCorridor(currentRoom, targetRoom);
@@ -190,8 +187,8 @@ export class DungeonGenerator {
       rotation: [0, angle, 0],
       roomA: roomA.id,
       roomB: roomB.id,
-      isOpen: Math.random() > 0.3, // 70% chance to be open
-      isLocked: Math.random() < 0.2 // 20% chance to be locked
+      isOpen: this.random() > 0.3, // 70% chance to be open
+      isLocked: this.random() < 0.2 // 20% chance to be locked
     };
   }
 
@@ -256,16 +253,16 @@ export class DungeonGenerator {
           room.hasMonster = false;
           break;
         case 'chamber':
-          room.hasItems = Math.random() < 0.4; // 40% chance
-          room.hasMonster = Math.random() < 0.3; // 30% chance
+          room.hasItems = this.random() < 0.4; // 40% chance
+          room.hasMonster = this.random() < 0.3; // 30% chance
           break;
         case 'corridor':
-          room.hasItems = Math.random() < 0.1; // 10% chance
-          room.hasMonster = Math.random() < 0.2; // 20% chance
+          room.hasItems = this.random() < 0.1; // 10% chance
+          room.hasMonster = this.random() < 0.2; // 20% chance
           break;
         case 'treasure':
           room.hasItems = true;
-          room.hasMonster = Math.random() < 0.8; // 80% chance
+          room.hasMonster = this.random() < 0.8; // 80% chance
           break;
         case 'boss':
           room.hasItems = true;
@@ -273,6 +270,14 @@ export class DungeonGenerator {
           break;
       }
     });
+  }
+
+  private seededRandom(seed: number) {
+    let state = seed;
+    return function() {
+      state = (state * 9301 + 49297) % 233280;
+      return state / 233280;
+    };
   }
 }
 

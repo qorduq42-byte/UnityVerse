@@ -19,7 +19,8 @@ export default function Dungeon() {
   // Generate procedural dungeon layout
   const dungeonLayout = useMemo(() => {
     if (gamePhase === 'playing') {
-      const seed = Date.now(); // Use current time as seed for variation
+      // Use a consistent seed based on the session for reproducible layouts
+      const seed = 12345; // Fixed seed for now, could be based on level/session ID
       return dungeonGenerator.generateDungeon(seed, 3);
     }
     return null;

@@ -5,6 +5,7 @@ import Dungeon from "./Dungeon";
 import Lighting from "./Lighting";
 import Monster from "./Monster";
 import Collectibles from "./Collectibles";
+import SanityEffects from "./SanityEffects";
 import { useGameState } from "../../lib/stores/useGameState";
 
 export default function GameScene() {
@@ -36,6 +37,7 @@ export default function GameScene() {
       <Dungeon />
       <Monster />
       <Collectibles />
+      <SanityEffects />
     </>
   );
 }
