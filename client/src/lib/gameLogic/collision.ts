@@ -10,7 +10,7 @@ export function checkCollision(
   );
 
   for (const obstacle of obstacles) {
-    if (obstacle.geometry) {
+    if ((obstacle as THREE.Mesh).geometry) {
       const obstacleBoundingBox = new THREE.Box3().setFromObject(obstacle);
       
       if (playerBoundingBox.intersectsBox(obstacleBoundingBox)) {
@@ -30,7 +30,7 @@ export function getClosestCollisionPoint(
   let closestDistance = Infinity;
 
   for (const obstacle of obstacles) {
-    if (obstacle.geometry) {
+    if ((obstacle as THREE.Mesh).geometry) {
       const obstacleBoundingBox = new THREE.Box3().setFromObject(obstacle);
       const clampedPoint = obstacleBoundingBox.clampPoint(position, new THREE.Vector3());
       const distance = position.distanceTo(clampedPoint);

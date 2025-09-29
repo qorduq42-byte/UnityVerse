@@ -1,10 +1,13 @@
 import { useMemo } from "react";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
+import { dungeonGenerator } from "../../lib/gameLogic/dungeonGenerator";
+import { useGameState } from "../../lib/stores/useGameState";
 
 export default function Dungeon() {
   const stoneTexture = useTexture("/textures/asphalt.png");
   const woodTexture = useTexture("/textures/wood.jpg");
+  const { gamePhase } = useGameState();
   
   // Configure texture repeating
   stoneTexture.wrapS = stoneTexture.wrapT = THREE.RepeatWrapping;
@@ -13,38 +16,26 @@ export default function Dungeon() {
   woodTexture.wrapS = woodTexture.wrapT = THREE.RepeatWrapping;
   woodTexture.repeat.set(2, 1);
 
-  // Pre-calculate dungeon layout
+  // Generate procedural dungeon layout
   const dungeonLayout = useMemo(() => {
-    const rooms = [];
-    
-    // Main room
-    rooms.push({
-      position: [0, 0, 0] as [number, number, number],
-      size: [20, 20] as [number, number],
-      type: 'main'
-    });
-    
-    // Side chambers
-    rooms.push({
-      position: [15, 0, -10] as [number, number, number],
-      size: [8, 8] as [number, number],
-      type: 'chamber'
-    });
-    
-    rooms.push({
-      position: [-15, 0, 10] as [number, number, number],
-      size: [8, 8] as [number, number],
-      type: 'chamber'
-    });
-    
-    return rooms;
-  }, []);
+    if (gamePhase === 'playing') {
+      const seed = Date.now(); // Use current time as seed for variation
+      return dungeonGenerator.generateDungeon(seed, 3);
+    }
+    return null;
+  }, [gamePhase]);
 
   const wallProps = useMemo(() => {
-    const walls = [];
+    if (!dungeonLayout) return [];
+    
+    const walls: Array<{
+      position: [number, number, number];
+      rotation: [number, number, number];
+      scale: [number, number, number];
+    }> = [];
     
     // Create walls for each room
-    dungeonLayout.forEach(room => {
+    dungeonLayout.rooms.forEach(room => {
       const [x, y, z] = room.position;
       const [width, depth] = room.size;
       
@@ -80,10 +71,12 @@ export default function Dungeon() {
     return walls;
   }, [dungeonLayout]);
 
+  if (!dungeonLayout) return null;
+
   return (
     <group>
       {/* Floor */}
-      {dungeonLayout.map((room, index) => (
+      {dungeonLayout.rooms.map((room, index) => (
         <mesh 
           key={`floor-${index}`} 
           position={room.position} 
@@ -91,7 +84,10 @@ export default function Dungeon() {
           receiveShadow
         >
           <planeGeometry args={room.size} />
-          <meshStandardMaterial map={stoneTexture} />
+          <meshStandardMaterial 
+            map={stoneTexture} 
+            color={room.type === 'treasure' ? '#4A4A00' : room.type === 'boss' ? '#4A0000' : '#FFFFFF'} 
+          />
         </mesh>
       ))}
       
@@ -111,8 +107,37 @@ export default function Dungeon() {
         </mesh>
       ))}
       
+      {/* Doors */}
+      {dungeonLayout.doors.map((door, index) => (
+        <group key={`door-${index}`}>
+          {!door.isOpen && (
+            <mesh
+              position={door.position}
+              rotation={door.rotation}
+              userData={{ isDoor: true, doorId: door.id }}
+              castShadow
+            >
+              <boxGeometry args={[0.2, 3, 2]} />
+              <meshStandardMaterial 
+                map={woodTexture} 
+                color={door.isLocked ? "#8B0000" : "#8B4513"} 
+              />
+            </mesh>
+          )}
+          
+          {/* Door frame */}
+          <mesh
+            position={[door.position[0], door.position[1] + 1.5, door.position[2]]}
+            rotation={door.rotation}
+          >
+            <boxGeometry args={[0.3, 0.2, 2.2]} />
+            <meshStandardMaterial color="#654321" />
+          </mesh>
+        </group>
+      ))}
+      
       {/* Ceiling */}
-      {dungeonLayout.map((room, index) => (
+      {dungeonLayout.rooms.map((room, index) => (
         <mesh 
           key={`ceiling-${index}`} 
           position={[room.position[0], 4, room.position[2]]} 
@@ -123,15 +148,55 @@ export default function Dungeon() {
         </mesh>
       ))}
       
-      {/* Pillars for atmosphere */}
-      <mesh position={[8, 2, 8]} userData={{ isObstacle: true }} castShadow>
-        <cylinderGeometry args={[0.5, 0.7, 4, 8]} />
-        <meshStandardMaterial color="#654321" />
-      </mesh>
+      {/* Room-specific decorations */}
+      {dungeonLayout.rooms.map((room, index) => {
+        if (room.type === 'treasure') {
+          return (
+            <mesh 
+              key={`treasure-pillar-${index}`}
+              position={[room.position[0], 2, room.position[2]]} 
+              userData={{ isObstacle: true }} 
+              castShadow
+            >
+              <cylinderGeometry args={[0.5, 0.7, 4, 8]} />
+              <meshStandardMaterial color="#FFD700" metalness={0.8} roughness={0.2} />
+            </mesh>
+          );
+        }
+        
+        if (room.type === 'boss') {
+          return (
+            <group key={`boss-room-${index}`}>
+              <mesh 
+                position={[room.position[0] + 3, 2, room.position[2]]} 
+                userData={{ isObstacle: true }} 
+                castShadow
+              >
+                <cylinderGeometry args={[0.8, 1, 5, 8]} />
+                <meshStandardMaterial color="#8B0000" />
+              </mesh>
+              <mesh 
+                position={[room.position[0] - 3, 2, room.position[2]]} 
+                userData={{ isObstacle: true }} 
+                castShadow
+              >
+                <cylinderGeometry args={[0.8, 1, 5, 8]} />
+                <meshStandardMaterial color="#8B0000" />
+              </mesh>
+            </group>
+          );
+        }
+        
+        return null;
+      })}
       
-      <mesh position={[-8, 2, -8]} userData={{ isObstacle: true }} castShadow>
-        <cylinderGeometry args={[0.5, 0.7, 4, 8]} />
-        <meshStandardMaterial color="#654321" />
+      {/* Exit portal (visible only in boss room) */}
+      <mesh 
+        position={dungeonLayout.exitPosition}
+        userData={{ isExit: true }}
+      >
+        <cylinderGeometry args={[1.5, 1.5, 0.1, 16]} />
+        <meshBasicMaterial color="#00FF00" transparent opacity={0.6} />
       </mesh>
     </group>
   );
